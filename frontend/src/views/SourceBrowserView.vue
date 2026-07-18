@@ -47,9 +47,13 @@
         <main class="source-content">
           <div class="source-toolbar">
             <div class="toolbar-left">
-              <span class="toolbar-label">JDK 版本：</span>
-              <el-select v-model="selectedVersion" size="default" style="width: 130px;" @change="handleVersionChange">
-                <el-option v-for="v in versions" :key="v" :label="`JDK ${v}`" :value="`jdk-${v}`" />
+              <span class="toolbar-label">项目：</span>
+              <el-select v-model="selectedProject" size="default" style="width: 160px;" @change="handleProjectChange">
+                <el-option v-for="p in projects" :key="p.id" :label="p.name" :value="p.id" />
+              </el-select>
+              <span class="toolbar-label">版本：</span>
+              <el-select v-model="selectedVersion" size="default" style="width: 130px;" @change="handleVersionChange" :disabled="!projectVersions.length">
+                <el-option v-for="v in projectVersions" :key="v" :label="v" :value="v" />
               </el-select>
             </div>
             <div class="toolbar-right">
@@ -90,7 +94,7 @@ import { ref, computed, onMounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppLayout from './AppLayout.vue'
 import EmptyState from '../components/EmptyState.vue'
-import { getPackages, getChildren, getSourceContent, searchSource } from '../api/source'
+import { getProjects, getVersions, getPackages, getChildren, getSourceContent, searchSource } from '../api/source'
 import hljs from 'highlight.js'
 
 const route = useRoute()
@@ -105,7 +109,9 @@ window.addEventListener('resize', () => {
 })
 
 // ── State ──
-const versions = ['8', '11', '17', '18', '19', '20', '21', '25']
+const projects = ref([])
+const selectedProject = ref('jdk')
+const projectVersions = ref([])
 const selectedVersion = ref('jdk-21')
 const searchQuery = ref('')
 const treeData = ref([])
@@ -145,9 +151,12 @@ const codeLines = computed(() => {
 })
 
 // ── Lazy load tree nodes ──
+const project = computed(() => selectedProject.value)
+const version = computed(() => selectedVersion.value)
+
 async function loadRootNodes() {
   try {
-    const res = await getPackages(selectedVersion.value)
+    const res = await getPackages(project.value, version.value)
     treeData.value = (res.data || []).map(pkg => ({
       id: pkg.fullName,
       name: pkg.name,
@@ -160,10 +169,9 @@ async function loadRootNodes() {
 }
 
 async function loadNode(node, resolve) {
-  // Root level
   if (node.level === 0) {
     try {
-      const res = await getPackages(selectedVersion.value)
+      const res = await getPackages(project.value, version.value)
       const nodes = (res.data || []).map(pkg => ({
         id: pkg.fullName,
         name: pkg.name,
@@ -171,18 +179,13 @@ async function loadNode(node, resolve) {
         type: 'package'
       }))
       resolve(nodes)
-    } catch {
-      resolve([])
-    }
+    } catch { resolve([]) }
     return
   }
-
-  // Sub-package → fetch children
   if (node.data.type === 'package') {
     try {
-      const res = await getChildren(selectedVersion.value, node.data.fullName)
+      const res = await getChildren(project.value, version.value, node.data.fullName)
       const result = []
-      // Packages first, then classes
       ;(res.data.packages || []).forEach(pkg => {
         result.push({
           id: pkg,
@@ -200,12 +203,9 @@ async function loadNode(node, resolve) {
         })
       })
       resolve(result)
-    } catch {
-      resolve([])
-    }
+    } catch { resolve([]) }
     return
   }
-
   resolve([])
 }
 
@@ -213,9 +213,9 @@ async function loadNode(node, resolve) {
 async function searchClasses(query, cb) {
   if (!query || query.length < 2) { cb([]); return }
   try {
-    const res = await searchSource(query)
+    const res = await searchSource(project.value, query)
     const suggestions = (res.data || [])
-      .filter(r => r.exists && r.version === selectedVersion.value)
+      .filter(r => r.exists && r.version === version.value)
       .map(r => ({
         value: query,
         version: r.version,
@@ -283,7 +283,7 @@ async function loadSource(className) {
   sourceContent.value = null
   if (isMobile.value) showSidebar.value = false
   try {
-    const res = await getSourceContent(selectedVersion.value, className)
+    const res = await getSourceContent(project.value, version.value, className)
     sourceContent.value = res.data
   } catch {
     sourceContent.value = null
@@ -299,7 +299,25 @@ async function loadSource(className) {
   }
 }
 
-// ── Version Change ──
+// ── Project / Version Change ──
+async function handleProjectChange() {
+  selectedClass.value = ''
+  sourceContent.value = null
+  searchQuery.value = ''
+  // Load versions for this project
+  try {
+    const res = await getVersions(selectedProject.value)
+    projectVersions.value = res.data || []
+    if (projectVersions.value.length > 0) {
+      selectedVersion.value = projectVersions.value[0]
+    }
+    await loadRootNodes()
+  } catch {
+    projectVersions.value = []
+    treeData.value = []
+  }
+}
+
 async function handleVersionChange() {
   selectedClass.value = ''
   sourceContent.value = null
@@ -309,12 +327,35 @@ async function handleVersionChange() {
 
 // ── Init ──
 onMounted(async () => {
-  const className = route.query.class
-  const version = route.query.version
-  if (version && versions.includes(String(version))) {
-    selectedVersion.value = `jdk-${version}`
-  }
+  // Load projects
+  try {
+    const pRes = await getProjects()
+    projects.value = pRes.data || []
+    if (projects.value.length > 0) {
+      const rp = route.query.project
+      selectedProject.value = (rp && projects.value.find(p => p.id === rp)) ? rp : projects.value[0].id
+    }
+  } catch { /* use default */ }
+
+  // Load versions
+  try {
+    const vRes = await getVersions(selectedProject.value)
+    projectVersions.value = vRes.data || []
+    if (projectVersions.value.length > 0) {
+      const routeVer = route.query.version
+      if (routeVer && projectVersions.value.includes(routeVer)) {
+        selectedVersion.value = routeVer
+      } else if (routeVer && projectVersions.value.includes(`jdk-${routeVer}`)) {
+        selectedVersion.value = `jdk-${routeVer}`
+      } else {
+        selectedVersion.value = projectVersions.value[projectVersions.value.length - 1]
+      }
+    }
+  } catch { /* use default */ }
+
   await loadRootNodes()
+
+  const className = route.query.class
   if (className) {
     await loadSource(className)
   }

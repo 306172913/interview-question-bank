@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class VersionSearchResult {
+    private String project;
     private String version;
     private String path;
     private boolean exists;

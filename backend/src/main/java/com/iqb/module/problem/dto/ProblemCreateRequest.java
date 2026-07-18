@@ -19,6 +19,7 @@ public class ProblemCreateRequest {
 
     private Integer weight;
 
+    private String sourceLinks;
     private String status;
 
     private List<Long> tagIds;

@@ -52,10 +52,16 @@ jwt:
   access-expiration: 7200
   refresh-expiration: 604800
 
-# JDK source directory
+# Source code browser — multi-project support
+# Directory layout: {base-dir}/{project-id}/{version}/
+# Versions are auto-discovered from subdirectories
 source:
   base-dir: D:/project/interview-question-bank/data/sources
-  versions: jdk-8,jdk-11,jdk-17,jdk-18,jdk-19,jdk-20,jdk-21,jdk-25
+  projects:
+    - id: jdk
+      name: JDK
+    - id: spring-framework
+      name: Spring Framework
 
 # DeepSeek API (for AI import)
 deepseek:

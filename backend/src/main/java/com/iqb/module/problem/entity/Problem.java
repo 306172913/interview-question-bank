@@ -14,6 +14,8 @@ public class Problem {
     private Long id;
     private String title;
     private String description;
+    /** JSON array: [{project, version, className, line, label}] */
+    private String sourceLinks;
     private String difficulty;
     private Integer weight;
     private String status;

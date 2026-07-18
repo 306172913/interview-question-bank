@@ -29,65 +29,44 @@
         <!-- Filter Bar -->
         <div class="filter-bar">
           <div class="filter-row">
-            <span class="filter-label">难度：</span>
-            <el-radio-group v-model="filterDifficulty" size="small" @change="handleFilterChange">
-              <el-radio-button value="">全部</el-radio-button>
-              <el-radio-button value="Easy">简单</el-radio-button>
-              <el-radio-button value="Medium">中等</el-radio-button>
-              <el-radio-button value="Hard">困难</el-radio-button>
+            <el-radio-group
+              v-model="filterDifficulty"
+              size="small"
+              class="filter-pills filter-pills--difficulty"
+              @change="handleFilterChange"
+            >
+              <el-radio-button value="">全部难度</el-radio-button>
+              <el-radio-button value="Easy"><span class="diff-label diff-easy">简单</span></el-radio-button>
+              <el-radio-button value="Medium"><span class="diff-label diff-medium">中等</span></el-radio-button>
+              <el-radio-button value="Hard"><span class="diff-label diff-hard">困难</span></el-radio-button>
             </el-radio-group>
-          </div>
 
-          <div class="filter-row">
-            <span class="filter-label">标签：</span>
             <el-select
               v-model="filterTagIds"
               multiple
               collapse-tags
               collapse-tags-tooltip
-              placeholder="按标签筛选"
+              :max-collapse-tags="2"
+              placeholder="标签筛选"
               filterable
               clearable
               size="small"
               class="tag-select"
               @change="handleFilterChange"
             >
-              <el-option
-                v-for="tag in allTags"
-                :key="tag.id"
-                :label="tag.name"
-                :value="tag.id"
-              >
-                <span :style="{ display: 'inline-flex', alignItems: 'center', gap: '5px' }">
-                  <span :style="{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: tag.color, display: 'inline-block', flexShrink: 0 }"></span>
-                  {{ tag.name }}
-                </span>
-                <span style="margin-left: 8px; color: var(--color-text-secondary); font-size: 12px;">
-                  {{ tag.problemCount || 0 }}
-                </span>
+              <el-option v-for="tag in allTags" :key="tag.id" :label="tag.name" :value="tag.id">
+                <span class="tag-opt"><span class="tag-dot" :style="{ backgroundColor: tag.color }"></span>{{ tag.name }}</span>
+                <span class="tag-opt-count">{{ tag.problemCount || 0 }}</span>
               </el-option>
             </el-select>
-          </div>
 
-          <div class="filter-row">
-            <span class="filter-label">权重：</span>
-            <el-radio-group v-model="filterWeight" size="small" @change="handleFilterChange">
-              <el-radio-button value="">全部</el-radio-button>
-              <el-radio-button :value="5">⭐5</el-radio-button>
-              <el-radio-button :value="4">⭐4</el-radio-button>
-              <el-radio-button :value="3">⭐3</el-radio-button>
-              <el-radio-button :value="2">⭐2</el-radio-button>
-              <el-radio-button :value="1">⭐1</el-radio-button>
-            </el-radio-group>
-          </div>
-
-          <div class="filter-row filter-actions">
-            <el-select v-model="filterSort" size="small" style="width: 140px;" @change="handleFilterChange">
+            <el-select v-model="filterSort" size="small" class="sort-select" @change="handleFilterChange">
               <el-option label="默认排序" value="default" />
               <el-option label="高频优先" value="weight" />
               <el-option label="最新" value="newest" />
             </el-select>
-            <el-button size="small" :icon="RefreshRight" @click="handleReset">重置筛选</el-button>
+
+            <el-button v-if="hasActiveFilters" size="small" text type="warning" @click="handleReset">清除</el-button>
           </div>
         </div>
 
@@ -141,7 +120,6 @@
           >
             <div class="card-content">
               <div class="card-left">
-                <span class="problem-number">#{{ problem.id }}</span>
                 <h3 class="problem-title">{{ problem.title }}</h3>
               </div>
               <div class="card-right">
@@ -346,39 +324,51 @@ onMounted(() => {
 
 /* ── Filter Bar ── */
 .filter-bar {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-sm);
-  padding: var(--spacing-md);
-  background: var(--color-bg-card);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  padding: var(--spacing-sm) 0;
   margin-bottom: var(--spacing-lg);
 }
 
 .filter-row {
   display: flex;
   align-items: center;
-  gap: var(--spacing-sm);
+  gap: 8px;
   flex-wrap: wrap;
 }
 
-.filter-label {
-  font-size: var(--font-caption);
-  color: var(--color-text-secondary);
-  white-space: nowrap;
-  min-width: 48px;
+.filter-pills :deep(.el-radio-button) { margin-right: 10px; }
+.filter-pills :deep(.el-radio-button:last-child) { margin-right: 0; }
+.filter-pills :deep(.el-radio-button__inner) {
+  padding: 6px 20px;
+  border-radius: 8px !important;
+  border: 1.5px solid #e2e8f0 !important;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 500;
+  transition: all 0.2s;
+}
+.filter-pills :deep(.el-radio-button__inner:hover) {
+  border-color: #cbd5e1 !important;
+  background: #f1f5f9;
+}
+.filter-pills :deep(.el-radio-button.is-active .el-radio-button__inner) {
+  border-color: #3b82f6 !important;
+  background: #eff6ff;
+  color: #2563eb;
+  box-shadow: 0 1px 3px rgba(59,130,246,.12);
 }
 
-.tag-select {
-  min-width: 300px;
-}
+.diff-label { font-weight: 600; }
+.diff-easy { color: #16a34a; }
+.diff-medium { color: #d97706; }
+.diff-hard { color: #dc2626; }
 
-.filter-actions {
-  padding-top: var(--spacing-sm);
-  border-top: 1px solid var(--color-border-light);
-  justify-content: flex-end;
-}
+.tag-select { width: 180px; }
+.tag-opt { display: inline-flex; align-items: center; gap: 6px; }
+.tag-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+.tag-opt-count { margin-left: 8px; color: var(--color-text-secondary); font-size: 12px; }
+
+.sort-select { width: 120px; }
 
 /* ── Skeleton Cards ── */
 .skeleton-card {
@@ -422,17 +412,6 @@ onMounted(() => {
 .card-left {
   flex: 1;
   min-width: 0;
-}
-
-.problem-number {
-  display: inline-block;
-  padding: 2px 10px;
-  border-radius: var(--radius-sm);
-  background: var(--color-primary-lighter);
-  color: var(--color-primary);
-  font-size: var(--font-caption-sm);
-  font-weight: 600;
-  margin-bottom: var(--spacing-sm);
 }
 
 .problem-title {

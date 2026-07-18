@@ -19,6 +19,7 @@ public class ProblemDetailVO {
     private Long id;
     private String title;
     private String description;
+    private String sourceLinks;
     private String difficulty;
     private Integer weight;
     private String status;
@@ -36,6 +37,7 @@ public class ProblemDetailVO {
                 .id(problem.getId())
                 .title(problem.getTitle())
                 .description(problem.getDescription())
+                .sourceLinks(problem.getSourceLinks())
                 .difficulty(problem.getDifficulty())
                 .weight(problem.getWeight())
                 .status(problem.getStatus())

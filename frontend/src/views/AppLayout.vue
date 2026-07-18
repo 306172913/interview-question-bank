@@ -61,7 +61,7 @@ const authStore = useAuthStore()
 const navItems = computed(() => {
   const items = [
     { path: '/problems', label: '题库', icon: 'Collection' },
-    { path: '/source', label: '源码浏览', icon: 'Document' }
+    { path: '/source', label: '源码阅读', icon: 'Document' }
   ]
   if (authStore.isAdmin) {
     items.push({ path: '/admin', label: '管理', icon: 'Setting' })

@@ -75,6 +75,25 @@
             </el-button>
           </div>
 
+          <!-- Source Code Links -->
+          <div v-if="sourceLinks.length > 0" class="source-links-card">
+            <h3 class="source-links-title">🔗 关联源码</h3>
+            <div class="source-links-list">
+              <el-link
+                v-for="(link, idx) in sourceLinks"
+                :key="idx"
+                :underline="false"
+                class="source-link-item"
+                @click="openSource(link)"
+              >
+                <span class="source-link-badge">{{ link.project }}</span>
+                <span class="source-link-class">{{ link.className?.split('.').pop() }}.java</span>
+                <span v-if="link.line" class="source-link-line">L{{ link.line }}</span>
+                <span v-if="link.label" class="source-link-label">{{ link.label }}</span>
+              </el-link>
+            </div>
+          </div>
+
           <!-- Problem Description -->
           <div class="problem-desc-section">
             <MarkdownRenderer :content="problem.description" />
@@ -272,6 +291,23 @@ const allSolutions = computed(() => {
   return problem.value.solutions
 })
 
+// ── Source links ──
+const sourceLinks = computed(() => {
+  try {
+    return JSON.parse(problem.value?.sourceLinks || '[]')
+  } catch { return [] }
+})
+
+function openSource(link) {
+  const q = new URLSearchParams({
+    project: link.project || 'jdk',
+    version: link.version || 'jdk-21',
+    class: link.className || '',
+    line: link.line || ''
+  })
+  window.open(`/source?${q.toString()}`, '_blank')
+}
+
 // ── TOC Data ──
 const tocData = computed(() => {
   const items = [
@@ -457,6 +493,75 @@ watch(() => route.params.id, () => {
   gap: 6px;
   flex-wrap: wrap;
   margin-top: var(--spacing-sm);
+}
+
+/* ── Source Links ── */
+.source-links-card {
+  margin-bottom: var(--spacing-lg);
+  padding: var(--spacing-md) var(--spacing-lg);
+  background: linear-gradient(135deg, #f0f9ff 0%, #faf5ff 100%);
+  border: 1px solid #e0e7ff;
+  border-radius: var(--radius-md);
+}
+
+.source-links-title {
+  font-size: var(--font-caption);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  margin: 0 0 var(--spacing-sm) 0;
+}
+
+.source-links-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.source-link-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  font-size: var(--font-caption-sm);
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.source-link-item:hover {
+  border-color: var(--color-primary);
+  box-shadow: 0 1px 4px rgba(26, 111, 245, 0.15);
+}
+
+.source-link-badge {
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: var(--color-primary-lighter);
+  color: var(--color-primary);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.source-link-class {
+  font-family: var(--font-family-code);
+  color: var(--color-text-primary);
+}
+
+.source-link-line {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+}
+
+.source-link-label {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ── Action Bar ── */
