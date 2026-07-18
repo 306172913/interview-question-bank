@@ -1,0 +1,234 @@
+/* Global Styles for Interview Question Bank */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body {
+  height: 100%;
+  font-family: var(--font-family-base);
+  font-size: var(--font-body);
+  color: var(--color-text-primary);
+  background-color: var(--color-bg-page);
+}
+
+a {
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--color-primary-light);
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: #c1c1c1;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: #a8a8a8;
+}
+
+/* ── Markdown Content Styles ── */
+.markdown-body {
+  line-height: 1.7;
+  word-wrap: break-word;
+  color: var(--color-text-primary);
+}
+
+.markdown-body p {
+  margin-bottom: 8px;
+}
+
+.markdown-body p:last-child {
+  margin-bottom: 0;
+}
+
+.markdown-body ul, .markdown-body ol {
+  padding-left: 20px;
+  margin-bottom: 8px;
+}
+
+.markdown-body li {
+  margin-bottom: 4px;
+}
+
+.markdown-body h1, .markdown-body h2, .markdown-body h3,
+.markdown-body h4, .markdown-body h5, .markdown-body h6 {
+  margin-top: 16px;
+  margin-bottom: 8px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.markdown-body h1 { font-size: 1.5em; }
+.markdown-body h2 { font-size: 1.3em; border-bottom: 1px solid var(--color-border); padding-bottom: 6px; }
+.markdown-body h3 { font-size: 1.1em; }
+
+.markdown-body code {
+  background-color: #f0f0f0;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-family: var(--font-family-code);
+  font-size: 0.9em;
+}
+
+.markdown-body pre {
+  margin: 8px 0;
+  border-radius: var(--radius-md);
+  overflow-x: auto;
+}
+
+.markdown-body pre code {
+  background-color: transparent;
+  padding: 0;
+}
+
+.markdown-body blockquote {
+  border-left: 4px solid var(--color-primary);
+  padding: 4px 16px;
+  margin: 8px 0;
+  color: var(--color-text-regular);
+  background-color: var(--color-bg-page);
+}
+
+.markdown-body table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 8px 0;
+}
+
+.markdown-body th, .markdown-body td {
+  border: 1px solid var(--color-border);
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.markdown-body th {
+  background-color: var(--color-border-light);
+  font-weight: 600;
+}
+
+.markdown-body img {
+  max-width: 100%;
+  cursor: pointer;
+}
+
+/* ── Print Styles ── */
+@media print {
+  .top-nav,
+  .toc-floating,
+  .back-to-top,
+  .bottom-nav,
+  .export-btn,
+  .print-btn,
+  .el-backtop,
+  .el-affix {
+    display: none !important;
+  }
+
+  .detail-container {
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  * {
+    background: transparent !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  a[href]::after {
+    content: " (" attr(href) ")";
+    font-size: 11px;
+    color: #666;
+  }
+
+  pre, code {
+    background: #f5f5f5 !important;
+    border: 1px solid #ddd !important;
+    white-space: pre-wrap !important;
+    word-break: break-all !important;
+    font-size: 11px !important;
+    line-height: 1.4 !important;
+  }
+
+  h2, h3 {
+    page-break-after: avoid;
+  }
+
+  .key-point-list,
+  .follow-up-list,
+  .knowledge-list {
+    page-break-inside: avoid;
+  }
+
+  .key-point-checkbox.checked {
+    opacity: 1 !important;
+  }
+
+  .key-point-card.checked .key-point-title {
+    text-decoration: line-through;
+    color: #999;
+  }
+
+  .follow-up-body {
+    display: block !important;
+    max-height: none !important;
+    opacity: 1 !important;
+  }
+
+  .el-collapse-item__wrap {
+    display: block !important;
+  }
+
+  .hint-btn,
+  .reset-btn {
+    display: none !important;
+  }
+
+  @page {
+    margin: 1.5cm 2cm;
+    size: A4;
+  }
+}
+
+/* ── Element Plus Overrides ── */
+.el-message {
+  z-index: 9999 !important;
+}
+
+/* ── Helper Classes ── */
+.text-center { text-align: center; }
+.text-right { text-align: right; }
+.mt-8 { margin-top: 8px; }
+.mt-16 { margin-top: 16px; }
+.mb-8 { margin-bottom: 8px; }
+.mb-16 { margin-bottom: 16px; }
+
+/* ── Container Classes ── */
+.container-narrow {
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: 0 var(--spacing-lg);
+}
+
+.container-wide {
+  max-width: var(--container-wide);
+  margin: 0 auto;
+  padding: 0 var(--spacing-lg);
+}

@@ -1,0 +1,39 @@
+# Maven
+target/
+!.mvn/wrapper/maven-wrapper.jar
+*.jar
+*.war
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Environment
+.env
+.env.local
+
+# Build
+build/
+dist/
+
+# Node (frontend)
+node_modules/
+.pnpm-store/
+
+# Docker
+docker-compose.override.yml
+
+# Large reference data
+data/sources/

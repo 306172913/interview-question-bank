@@ -1,0 +1,96 @@
+# =============================================
+# 面试题库学习系统 - 后端配置
+# =============================================
+
+server:
+  port: 8080
+
+spring:
+  application:
+    name: interview-question-bank
+
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:3306/interview_question_bank?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:123456}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      minimum-idle: 5
+      maximum-pool-size: 20
+      idle-timeout: 300000
+      max-lifetime: 1200000
+      connection-timeout: 30000
+
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+    default-property-inclusion: non_null
+
+# MyBatis-Plus
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  type-aliases-package: com.iqb.module.*.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      id-type: auto
+      logic-delete-field: isDeleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+# JWT
+jwt:
+  access-secret: ${JWT_ACCESS_SECRET:IqB@2026_Access_SecretKey_MustBeAtLeast256Bits_LongEnough}
+  refresh-secret: ${JWT_REFRESH_SECRET:IqB@2026_Refresh_SecretKey_DifferentFrom_AccessSecretKey}
+  access-expiration: 7200
+  refresh-expiration: 604800
+
+# JDK source directory
+source:
+  base-dir: ../data/sources
+  versions:
+    - jdk-8
+    - jdk-11
+    - jdk-17
+    - jdk-18
+    - jdk-19
+    - jdk-20
+    - jdk-21
+    - jdk-25
+
+# DeepSeek API (for AI import)
+deepseek:
+  api:
+    key: sk-d6cb59a0bae140ee81c0ada49a7de0e1
+    url: https://api.deepseek.com/v1/chat/completions
+    model: deepseek-chat
+    timeout: 120000
+
+# Logging
+logging:
+  level:
+    com.iqb: DEBUG
+    org.springframework.web: INFO
+    org.springframework.security: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+
+# =============================================
+# MCP Server (Spring AI) — 数据库操作暴露为 AI 工具
+# 端点: GET /sse (建立连接) + POST /mcp/message?sessionId=... (发送请求)
+# 协议: SSE transport, JSON-RPC 2.0
+# =============================================
+spring.ai.mcp.server:
+  name: interview-question-bank
+  version: 1.0.0
+  protocol: SSE
+  sse:
+    endpoint: /sse
+    message-endpoint: /mcp/message
