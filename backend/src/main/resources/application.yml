@@ -56,7 +56,7 @@ jwt:
 # Directory layout: {base-dir}/{project-id}/{version}/
 # Versions are auto-discovered from subdirectories
 source:
-  base-dir: D:/project/interview-question-bank/data/sources
+  base-dir: ${SOURCE_BASE_DIR:D:/project/interview-question-bank/data/sources}
   projects:
     - id: jdk
       name: JDK
