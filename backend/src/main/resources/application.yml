@@ -54,16 +54,8 @@ jwt:
 
 # JDK source directory
 source:
-  base-dir: ../data/sources
-  versions:
-    - jdk-8
-    - jdk-11
-    - jdk-17
-    - jdk-18
-    - jdk-19
-    - jdk-20
-    - jdk-21
-    - jdk-25
+  base-dir: D:/project/interview-question-bank/data/sources
+  versions: jdk-8,jdk-11,jdk-17,jdk-18,jdk-19,jdk-20,jdk-21,jdk-25
 
 # DeepSeek API (for AI import)
 deepseek:

@@ -22,6 +22,15 @@ export function getSourceContent(version, className) {
 }
 
 /**
+ * Get child packages & classes under a package (lazy loading)
+ * @param version e.g. "jdk-21"
+ * @param packagePath e.g. "java.util" (empty string = root)
+ */
+export function getChildren(version, packagePath = '') {
+  return request.get('/source/children', { params: { version, packagePath } })
+}
+
+/**
  * Search for a class across versions
  */
 export function searchSource(className) {

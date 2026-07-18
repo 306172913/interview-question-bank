@@ -1,9 +1,9 @@
 package com.iqb.module.source.service.impl;
 
-import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.StrUtil;
 import com.iqb.common.BusinessException;
 import com.iqb.module.source.dto.ClassInfo;
+import com.iqb.module.source.dto.PackageChildrenDTO;
 import com.iqb.module.source.dto.PackageTreeNode;
 import com.iqb.module.source.dto.SourceContentVO;
 import com.iqb.module.source.dto.VersionSearchResult;
@@ -18,13 +18,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 @Slf4j
 @Service
 public class SourceServiceImpl implements SourceService {
 
-    @Value("${source.base-dir:../data/sources}")
+    @Value("${source.base-dir:D:/project/interview-question-bank/data/sources}")
     private String baseDir;
 
     @Value("${source.versions:jdk-8,jdk-11,jdk-17,jdk-21}")
@@ -38,6 +37,10 @@ public class SourceServiceImpl implements SourceService {
                 .collect(Collectors.toList());
     }
 
+    // ──────────────────────────────────────────────
+    //  Package Tree — root packages only (lazy load foundation)
+    // ──────────────────────────────────────────────
+
     @Override
     public List<PackageTreeNode> getPackageTree(String version) {
         Path versionDir = getVersionDir(version);
@@ -45,81 +48,82 @@ public class SourceServiceImpl implements SourceService {
             throw new BusinessException(404, "版本 " + version + " 的源码数据尚未就绪");
         }
 
-        Map<String, PackageTreeNode> packageMap = new LinkedHashMap<>();
-        try (Stream<Path> stream = Files.walk(versionDir)) {
-            stream.filter(Files::isRegularFile)
-                    .filter(p -> p.toString().endsWith(".java"))
-                    .forEach(p -> {
-                        Path relative = versionDir.relativize(p);
-                        String relPath = relative.toString().replace(File.separatorChar, '/');
-                        // Strip module prefix for JDK 9+ layout
-                        int firstSlash = relPath.indexOf('/');
-                        if (firstSlash > 0) {
-                            relPath = relPath.substring(firstSlash + 1);
-                        }
-                        String packagePath = relPath.contains("/")
-                                ? relPath.substring(0, relPath.lastIndexOf('/'))
-                                : "";
-                        String className = relPath.substring(relPath.lastIndexOf('/') + 1).replace(".java", "");
-                        String packageName = packagePath.replace('/', '.');
-                        String fullClassName = packageName.isEmpty() ? className : packageName + "." + className;
+        Set<String> rootPackages = new LinkedHashSet<>();
+        File[] moduleDirs = versionDir.toFile().listFiles(File::isDirectory);
+        if (moduleDirs == null) return Collections.emptyList();
 
-                        // Build package nodes
-                        if (!packageName.isEmpty()) {
-                            String[] parts = packageName.split("\\.");
-                            StringBuilder cur = new StringBuilder();
-                            for (int i = 0; i < parts.length; i++) {
-                                if (i > 0) cur.append(".");
-                                cur.append(parts[i]);
-                                String key = cur.toString();
-                                packageMap.putIfAbsent(key,
-                                    new PackageTreeNode(key, parts[i], "package", new ArrayList<>()));
-                            }
-                        }
-
-                        // Add class node under its package
-                        PackageTreeNode classNode = new PackageTreeNode(fullClassName, className, "class", new ArrayList<>());
-                        if (!packageName.isEmpty()) {
-                            PackageTreeNode pkg = packageMap.get(packageName);
-                            if (pkg != null) {
-                                pkg.getChildren().add(classNode);
-                            }
-                        }
-                    });
-        } catch (Exception e) {
-            log.error("Failed to scan source directory: {}", versionDir, e);
-            throw new BusinessException(500, "扫描源码目录失败");
+        for (File moduleDir : moduleDirs) {
+            File[] pkgDirs = moduleDir.listFiles(File::isDirectory);
+            if (pkgDirs == null) continue;
+            for (File pkgDir : pkgDirs) {
+                rootPackages.add(pkgDir.getName());
+            }
         }
 
-        // Build tree hierarchy
         List<PackageTreeNode> roots = new ArrayList<>();
-        for (PackageTreeNode node : packageMap.values()) {
-            int lastDot = node.getFullName().lastIndexOf('.');
-            if (lastDot == -1) {
-                roots.add(node);
-            } else {
-                String parentName = node.getFullName().substring(0, lastDot);
-                PackageTreeNode parent = packageMap.get(parentName);
-                if (parent != null) {
-                    parent.getChildren().add(node);
-                } else {
-                    roots.add(node);
+        for (String pkg : rootPackages) {
+            roots.add(new PackageTreeNode(pkg, pkg, "package"));
+        }
+        roots.sort(Comparator.comparing(PackageTreeNode::getName));
+        return roots;
+    }
+
+    // ──────────────────────────────────────────────
+    //  Lazy children — sub-packages + classes under a package
+    // ──────────────────────────────────────────────
+
+    @Override
+    public PackageChildrenDTO getPackageChildren(String version, String packagePath) {
+        Path versionDir = getVersionDir(version);
+        if (!Files.exists(versionDir)) {
+            throw new BusinessException(404, "版本 " + version + " 的源码数据尚未就绪");
+        }
+
+        String relPath = packagePath.isEmpty() ? "" : packagePath.replace('.', File.separatorChar);
+        Set<String> subPackages = new LinkedHashSet<>();
+        Set<String> classes = new LinkedHashSet<>();
+
+        File[] moduleDirs = versionDir.toFile().listFiles(File::isDirectory);
+        if (moduleDirs == null) return new PackageChildrenDTO();
+
+        for (File moduleDir : moduleDirs) {
+            Path targetDir = relPath.isEmpty()
+                    ? moduleDir.toPath()
+                    : moduleDir.toPath().resolve(relPath);
+            if (!Files.isDirectory(targetDir)) continue;
+
+            File[] entries = targetDir.toFile().listFiles();
+            if (entries == null) continue;
+
+            for (File entry : entries) {
+                if (entry.isDirectory()) {
+                    String childPkg = packagePath.isEmpty()
+                            ? entry.getName()
+                            : packagePath + "." + entry.getName();
+                    subPackages.add(childPkg);
+                } else if (entry.getName().endsWith(".java")) {
+                    classes.add(entry.getName().replace(".java", ""));
                 }
             }
         }
-        roots.sort(Comparator.comparing(PackageTreeNode::getName));
-        for (PackageTreeNode node : packageMap.values()) {
-            node.getChildren().sort(Comparator.comparing(PackageTreeNode::getName));
-        }
-        return roots;
+
+        PackageChildrenDTO dto = new PackageChildrenDTO();
+        dto.setPackages(new ArrayList<>(subPackages));
+        dto.getPackages().sort(Comparator.naturalOrder());
+        dto.setClasses(new ArrayList<>(classes));
+        dto.getClasses().sort(Comparator.naturalOrder());
+        return dto;
     }
+
+    // ──────────────────────────────────────────────
+    //  Classes (existing — unchanged)
+    // ──────────────────────────────────────────────
 
     @Override
     public List<ClassInfo> getClasses(String version, String packageName) {
         Path versionDir = getVersionDir(version);
         String packagePath = packageName.replace('.', File.separatorChar);
 
-        // JDK 9+: search in all module subdirectories
         List<ClassInfo> results = new ArrayList<>();
         File[] moduleDirs = versionDir.toFile().listFiles(File::isDirectory);
         if (moduleDirs == null) return Collections.emptyList();
@@ -141,11 +145,13 @@ public class SourceServiceImpl implements SourceService {
         return results;
     }
 
+    // ──────────────────────────────────────────────
+    //  Content (existing — unchanged)
+    // ──────────────────────────────────────────────
+
     @Override
     public SourceContentVO getContent(String version, String className, Integer line) {
         Path versionDir = getVersionDir(version);
-
-        // Search for the .java file across module subdirectories (JDK 9+) or flat (JDK 8)
         File found = findJavaFile(versionDir.toFile(), className);
         if (found == null) {
             throw new BusinessException(404, "未找到类: " + className + " (版本: " + version + ")");
@@ -171,6 +177,10 @@ public class SourceServiceImpl implements SourceService {
         }
     }
 
+    // ──────────────────────────────────────────────
+    //  Search (existing — unchanged)
+    // ──────────────────────────────────────────────
+
     @Override
     public List<VersionSearchResult> search(String className) {
         List<String> versions = StrUtil.split(versionsStr, ',');
@@ -194,6 +204,10 @@ public class SourceServiceImpl implements SourceService {
         return results;
     }
 
+    // ──────────────────────────────────────────────
+    //  Helpers
+    // ──────────────────────────────────────────────
+
     private Path getVersionDir(String version) {
         return Path.of(baseDir, version);
     }
@@ -204,7 +218,6 @@ public class SourceServiceImpl implements SourceService {
                 : className;
         String fileName = simpleName + ".java";
 
-        // Try classPath under each module subdirectory (JDK 9+ structure)
         String classPath = className.replace('.', File.separatorChar) + ".java";
         File[] moduleDirs = dir.listFiles(File::isDirectory);
         if (moduleDirs != null) {
@@ -214,13 +227,23 @@ public class SourceServiceImpl implements SourceService {
             }
         }
 
-        // Fallback: try as flat path (JDK 8 structure)
         File flatFile = new File(dir, classPath);
         if (flatFile.exists()) return flatFile;
 
-        // Last resort: recursive search by simple class name
-        List<File> matches = FileUtil.loopFiles(dir, file ->
-                file.getName().equals(fileName) && file.isFile());
-        return matches.isEmpty() ? null : matches.get(0);
+        // Fallback: recursive file walk (simpler than Hutool dep for just this)
+        return findByName(dir, fileName);
+    }
+
+    private File findByName(File dir, String name) {
+        File[] children = dir.listFiles();
+        if (children == null) return null;
+        for (File child : children) {
+            if (child.isFile() && child.getName().equals(name)) return child;
+            if (child.isDirectory()) {
+                File found = findByName(child, name);
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 }

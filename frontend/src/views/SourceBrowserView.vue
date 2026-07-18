@@ -7,15 +7,18 @@
         <span v-if="selectedClass" class="mobile-current-class">{{ selectedClass.split('.').pop() }}</span>
       </div>
       <div class="source-layout">
-        <!-- Left Sidebar: Package Tree (lazy load) -->
+        <!-- Left Sidebar: Lazy-loading Package Tree + Search -->
         <aside class="source-sidebar" :class="{ 'sidebar-hidden': isMobile && !showSidebar, 'sidebar-mobile': isMobile }">
           <div class="sidebar-header">
-            <el-input
-              v-model="searchFilter"
+            <el-autocomplete
+              v-model="searchQuery"
+              :fetch-suggestions="searchClasses"
+              placeholder="搜索类名..."
+              :trigger-on-focus="false"
               size="small"
-              placeholder="搜索包名..."
-              :prefix-icon="Search"
               clearable
+              :prefix-icon="Search"
+              @select="handleSearchSelect"
             />
           </div>
           <el-tree
@@ -24,17 +27,17 @@
             :props="treeProps"
             node-key="id"
             highlight-current
-            :filter-node-method="filterNode"
-            default-expand-all
+            lazy
+            :load="loadNode"
             class="source-tree"
             @node-click="handleNodeClick"
           >
-            <template #default="{ node, data }">
+            <template #default="{ data }">
               <span class="tree-node">
                 <el-icon :size="14" :color="data.type === 'class' ? '#4A90D9' : '#F59E0B'">
                   <component :is="data.type === 'class' ? 'Files' : 'Folder'" />
                 </el-icon>
-                <span class="tree-node-label">{{ node.label }}</span>
+                <span class="tree-node-label">{{ data.name }}</span>
               </span>
             </template>
           </el-tree>
@@ -83,11 +86,11 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch, nextTick } from 'vue'
+import { ref, computed, onMounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppLayout from './AppLayout.vue'
 import EmptyState from '../components/EmptyState.vue'
-import { getPackages, getSourceContent } from '../api/source'
+import { getPackages, getChildren, getSourceContent, searchSource } from '../api/source'
 import hljs from 'highlight.js'
 
 const route = useRoute()
@@ -104,7 +107,7 @@ window.addEventListener('resize', () => {
 // ── State ──
 const versions = ['8', '11', '17', '18', '19', '20', '21', '25']
 const selectedVersion = ref('jdk-21')
-const searchFilter = ref('')
+const searchQuery = ref('')
 const treeData = ref([])
 const treeRef = ref(null)
 const loading = ref(false)
@@ -141,31 +144,130 @@ const codeLines = computed(() => {
   }
 })
 
-// ── Tree Filter ──
-function filterNode(value, data) {
-  if (!value) return true
-  return (data.name || '').toLowerCase().includes(value.toLowerCase())
-}
-
-// ── Load full tree ──
-async function loadFullTree() {
+// ── Lazy load tree nodes ──
+async function loadRootNodes() {
   try {
     const res = await getPackages(selectedVersion.value)
-    treeData.value = (res.data || []).map(buildTreeNode)
+    treeData.value = (res.data || []).map(pkg => ({
+      id: pkg.fullName,
+      name: pkg.name,
+      fullName: pkg.fullName,
+      type: 'package'
+    }))
   } catch {
     treeData.value = []
   }
 }
 
-function buildTreeNode(node) {
-  const children = (node.children || []).map(buildTreeNode)
-  return {
-    id: node.fullName,
-    name: node.name,
-    fullName: node.fullName,
-    type: node.type || (children.length > 0 ? 'package' : 'class'),
-    children: children.length > 0 ? children : (node.type === 'class' ? undefined : [])
+async function loadNode(node, resolve) {
+  // Root level
+  if (node.level === 0) {
+    try {
+      const res = await getPackages(selectedVersion.value)
+      const nodes = (res.data || []).map(pkg => ({
+        id: pkg.fullName,
+        name: pkg.name,
+        fullName: pkg.fullName,
+        type: 'package'
+      }))
+      resolve(nodes)
+    } catch {
+      resolve([])
+    }
+    return
   }
+
+  // Sub-package → fetch children
+  if (node.data.type === 'package') {
+    try {
+      const res = await getChildren(selectedVersion.value, node.data.fullName)
+      const result = []
+      // Packages first, then classes
+      ;(res.data.packages || []).forEach(pkg => {
+        result.push({
+          id: pkg,
+          name: pkg.substring(pkg.lastIndexOf('.') + 1),
+          fullName: pkg,
+          type: 'package'
+        })
+      })
+      ;(res.data.classes || []).forEach(cls => {
+        result.push({
+          id: node.data.fullName + '.' + cls,
+          name: cls,
+          fullName: node.data.fullName + '.' + cls,
+          type: 'class'
+        })
+      })
+      resolve(result)
+    } catch {
+      resolve([])
+    }
+    return
+  }
+
+  resolve([])
+}
+
+// ── Search autocomplete ──
+async function searchClasses(query, cb) {
+  if (!query || query.length < 2) { cb([]); return }
+  try {
+    const res = await searchSource(query)
+    const suggestions = (res.data || [])
+      .filter(r => r.exists && r.version === selectedVersion.value)
+      .map(r => ({
+        value: query,
+        version: r.version,
+        className: parseClassName(r.path),
+        path: r.path || ''
+      }))
+    cb(suggestions)
+  } catch {
+    cb([])
+  }
+}
+
+/** Extract fully-qualified class name from module-relative path */
+function parseClassName(p) {
+  // "java.base/java/util/HashMap.java" or "java/util/HashMap.java"
+  return p.replace(/\.java$/, '').replace(/^[^/]+\//, '').replace(/\//g, '.')
+}
+
+async function handleSearchSelect(item) {
+  try {
+    searchQuery.value = ''
+    if (item.version !== selectedVersion.value) {
+      selectedVersion.value = item.version
+      await loadRootNodes()
+      await nextTick()
+    }
+    // Load source first (critical path), then expand tree
+    await loadSource(item.className)
+    await nextTick()
+    expandTreePath(item.className)
+  } catch {
+    // Don't let tree errors clear any state
+  }
+}
+
+/** Expand tree nodes level-by-level to reveal the class (non-blocking, best-effort) */
+function expandTreePath(fullClassName) {
+  const parts = fullClassName.split('.')
+  let currentKey = ''
+  const step = (i) => {
+    if (i >= parts.length - 1) {
+      treeRef.value?.setCurrentKey(fullClassName)
+      return
+    }
+    currentKey = currentKey ? currentKey + '.' + parts[i] : parts[i]
+    const node = treeRef.value?.getNode(currentKey)
+    if (node) {
+      node.expand()
+      setTimeout(() => step(i + 1), 150)
+    }
+  }
+  step(0)
 }
 
 // ── Handle Node Click ──
@@ -201,13 +303,9 @@ async function loadSource(className) {
 async function handleVersionChange() {
   selectedClass.value = ''
   sourceContent.value = null
-  await loadFullTree()
+  searchQuery.value = ''
+  await loadRootNodes()
 }
-
-// ── Watch search filter ──
-watch(searchFilter, (val) => {
-  treeRef.value?.filter(val)
-})
 
 // ── Init ──
 onMounted(async () => {
@@ -216,7 +314,7 @@ onMounted(async () => {
   if (version && versions.includes(String(version))) {
     selectedVersion.value = `jdk-${version}`
   }
-  await loadFullTree()
+  await loadRootNodes()
   if (className) {
     await loadSource(className)
   }
