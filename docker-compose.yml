@@ -50,15 +50,13 @@ services:
       # JWT 密钥
       JWT_ACCESS_SECRET: IqB@2026_Access_SecretKey_MustBeAtLeast256Bits_LongEnough
       JWT_REFRESH_SECRET: IqB@2026_Refresh_SecretKey_DifferentFrom_AccessSecretKey
-      # DeepSeek API (如需 AI 导入功能)
-      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-sk-your-key-here}
       # JDK 源码路径
       SOURCE_BASE_DIR: /app/data/sources
       # JVM
       JAVA_OPTS: "-Xms256m -Xmx512m"
       TZ: Asia/Shanghai
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     volumes:
       - ./data/sources:/app/data/sources:ro
     healthcheck:
@@ -79,7 +77,7 @@ services:
       backend:
         condition: service_healthy
     ports:
-      - "80:80"
+      - "127.0.0.1:3000:80"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:80/"]
       interval: 30s
